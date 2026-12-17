@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.lang.reflect.Type;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 import javax.annotation.Nonnull;
@@ -74,6 +76,8 @@ public interface IMetadataSectionCTM extends IMetadataSection {
     @Getter
     public static class V1 implements IMetadataSectionCTM {
         
+        private static final Set<String> UNKNOWN_LAYERS = ConcurrentHashMap.newKeySet();
+
         private ITextureType type = TextureTypeRegistry.getType("NORMAL");
         private BlockRenderLayer layer = null;
         private String proxy;
@@ -117,7 +121,11 @@ public interface IMetadataSectionCTM extends IMetadataSection {
                     try {
                         ret.layer = BlockRenderLayer.valueOf(layerEle.getAsString());
                     } catch (IllegalArgumentException e) {
-                        throw new JsonParseException("Invalid block layer given: " + layerEle);
+                        // Layers such as GregTech's BLOOM only exist when another mod adds them. Leave the layer
+                        // unset so the texture renders in the block's own layer(s).
+                        if (UNKNOWN_LAYERS.add(layerEle.getAsString())) {
+                            CTM.logger.warn("Unknown block layer {}, using the block's default layer", layerEle);
+                        }
                     }
                 }
             }
